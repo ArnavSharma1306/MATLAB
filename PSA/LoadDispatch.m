@@ -1,41 +1,51 @@
+clc
 clear all
-a = [0.003124 0 0 -1;
-     0 0.00388 0 -1;
-     0 0 0.00964 -1;
-     1 1 1 0];
 
-pd = 850;
-b = [-7.92; -7.85; -7.97; pd];
-x = inv(a)*b;
-lam = x(end);
+Pd = 850; 
+a = [0.003124; 0.00388; 0.00964];      
+b = [7.92;     7.85;    7.97];         
+k = [0.0006;   0.00018; 0.00024];      
 
-err = 100;
+B = [3e-5; 9e-5; 1.2e-4];
+lam = 8;                 
+err = 1;                 
+tol = 1e-3;              
+step = 0.01;             
+maxit = 5000;            
 t = 0;
-
-fprintf('\n%-10s %-15s\n','Iteration','Error');
-fprintf('-----------------------------\n');
-
-while err >= 1e-1
-    al = [0.003124+0.00006*lam 0 0;
-          0 0.00388+0.00018*lam 0;
-          0 0 0.00964+0.00024*lam];
-    b1 = [lam-7.92; lam-7.85; lam-7.97];
-    pg = inv(al)*b1;
-    ploss = 0.00003*(pg(1)^2) + 0.00009*(pg(2)^2) + 0.00012*(pg(3)^2);
-    
-    if sum(pg) - ploss - pd >= 0
-        lam = lam - 0.01;
-    else
-        lam = lam + 0.01;
-    end
-    
-    err = abs(sum(pg) - ploss - pd);
+disp('Running Lambda Iteration...')
+while err > tol && t < maxit
     t = t + 1;
-
-    fprintf('%-10d %-15.6f\n', t, err);
+    
+    Pg1 = (lam - b(1)) / (2*a(1) + k(1)*lam);
+    Pg2 = (lam - b(2)) / (2*a(2) + k(2)*lam);
+    Pg3 = (lam - b(3)) / (2*a(3) + k(3)*lam);
+    Pg = [Pg1; Pg2; Pg3];
+    
+    Ploss = B(1)*Pg1^2 + B(2)*Pg2^2 + B(3)*Pg3^2;
+    
+    mismatch = sum(Pg) - Ploss - Pd;
+    err = abs(mismatch);
+    
+    if mismatch > 0
+        lam = lam - step;
+    else
+        lam = lam + step;
+    end
 end
-
-fprintf('\nConverged after %d iterations.\n', t);
-fprintf('Final error = %.6f\n', err);
-fprintf('Final Lambda = %.4f\n', lam);
-fprintf('Final Pg values (MW): %.4f, %.4f, %.4f\n', pg(1), pg(2), pg(3));
+fprintf('\n================= RESULTS =================\n');
+fprintf('Lambda = %.5f \n', lam);
+fprintf('PG1 = %.4f MW\n', Pg1);
+fprintf('PG2 = %.4f MW\n', Pg2);
+fprintf('PG3 = %.4f MW\n', Pg3);
+fprintf('Total Generation = %.4f MW\n', sum(Pg));
+fprintf('Transmission Loss = %.4f MW\n', Ploss);
+fprintf('Load Demand (Pd) = %.4f MW\n', Pd);
+fprintf('Power Balance = %.6f MW\n', sum(Pg) - Ploss - Pd);
+fprintf('Iterations = %d\n', t);
+fprintf('================================================\n');
+if t >= maxit
+    disp('Stopped: Max iterations reached (not converged)');
+else
+    disp('Converged Successfully');
+end
